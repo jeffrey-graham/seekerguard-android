@@ -1,0 +1,36 @@
+name: Refresh CoinGecko Backend Feed (Zero-Key-In-APK)
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  refresh-feed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Fetch live CoinGecko Analyst + Solana Mainnet RPC feed server-side
+        if: ${{ secrets.COINGECKO_API_KEY != '' }}
+        env:
+          COINGECKO_API_KEY: ${{ secrets.COINGECKO_API_KEY }}
+        run: |
+          python3 backend/refresh_coingecko_feed.py
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/api/market_feed.json
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(feed): refresh live CoinGecko Analyst + Solana RPC mobile feed"
+            git push
+          fi

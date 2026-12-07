@@ -1,0 +1,23 @@
+# Gradle & Android build outputs
+.gradle/
+build/
+app/build/
+local.properties
+*.iml
+.idea/
+.cxx/
+captures/
+*.jks
+*.keystore
+*.ap_
+
+# Secrets — NEVER commit API keys
+.env
+.env.*
+*.key
+
+# Node / misc
+node_modules/
+.DS_Store
+*.mp4
+*.log

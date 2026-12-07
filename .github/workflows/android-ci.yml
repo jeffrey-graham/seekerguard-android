@@ -1,0 +1,63 @@
+name: SeekerGuard Android CI & APK Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Static security audit (zero CoinGecko API keys in APK or source)
+        run: |
+          if grep -rn -E "CG-[A-Za-z0-9]{18,}" app/ proxy/ docs/ backend/; then
+            echo "ERROR: Found possible hardcoded CoinGecko API key!"
+            exit 1
+          fi
+          echo "PASS: Zero hardcoded CoinGecko API keys in repository."
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: "17"
+          distribution: "temurin"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Make gradlew executable
+        run: chmod +x gradlew
+
+      - name: Run JVM unit tests (QR parser, 82-byte SPL/Token-2022 decoder, homoglyph & spam-TVL firewall)
+        run: ./gradlew :app:testDebugUnitTest
+
+      - name: Assemble debug & installable release APKs
+        run: ./gradlew :app:assembleDebug :app:assembleRelease
+
+      - name: Verify APK contains zero CoinGecko API keys
+        run: |
+          APK="app/build/outputs/apk/release/app-release.apk"
+          ls -lh "$APK"
+          if strings "$APK" | grep -E "CG-[A-Za-z0-9]{18,}"; then
+            echo "ERROR: Leaked key detected inside APK binary!"
+            exit 1
+          fi
+          echo "PASS: APK binary clean (zero API keys)."
+
+      - name: Upload installable APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: seekerguard-apks
+          path: |
+            app/build/outputs/apk/release/app-release.apk
+            app/build/outputs/apk/debug/app-debug.apk
