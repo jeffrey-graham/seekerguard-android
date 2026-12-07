@@ -77,11 +77,11 @@ class SeekerGuardEmulatorFlowTest {
         composeRule.onNodeWithText("Solana Mobile Seeker Connect", substring = true).assertIsDisplayed()
         takeDeviceScreenshot("05_seeker_wallet.png")
 
-        // 6. Trigger SeekerConnectButton (opens Mobile Wallet Adapter / Fake Wallet / Seeker Connect modal)
-        val connectNodes = composeRule.onAllNodesWithText("Connect", substring = true).fetchSemanticsNodes()
+        // 6. Trigger official SeekerConnectButton ("Connect with Seeker") -> launches Mobile Wallet Adapter / Fake Wallet
+        val connectNodes = composeRule.onAllNodesWithText("Connect with Seeker", substring = true).fetchSemanticsNodes()
         if (connectNodes.isNotEmpty()) {
-            composeRule.onAllNodesWithText("Connect", substring = true)[0].performClick()
-            Thread.sleep(2500)
+            composeRule.onNodeWithText("Connect with Seeker", substring = true).performClick()
+            Thread.sleep(3000)
             takeDeviceScreenshot("06_seeker_connect_flow.png")
         }
     }
