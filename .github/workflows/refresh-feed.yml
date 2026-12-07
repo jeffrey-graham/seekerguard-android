@@ -22,10 +22,13 @@ jobs:
           python-version: "3.12"
 
       - name: Fetch live CoinGecko Analyst + Solana Mainnet RPC feed server-side
-        if: ${{ secrets.COINGECKO_API_KEY != '' }}
         env:
           COINGECKO_API_KEY: ${{ secrets.COINGECKO_API_KEY }}
         run: |
+          if [ -z "$COINGECKO_API_KEY" ]; then
+            echo "COINGECKO_API_KEY secret not set; skipping live refresh."
+            exit 0
+          fi
           python3 backend/refresh_coingecko_feed.py
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

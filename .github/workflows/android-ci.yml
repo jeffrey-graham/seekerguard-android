@@ -27,7 +27,7 @@ jobs:
           echo "PASS: Zero hardcoded CoinGecko API keys in repository."
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           java-version: "17"
           distribution: "temurin"
@@ -61,3 +61,61 @@ jobs:
           path: |
             app/build/outputs/apk/release/app-release.apk
             app/build/outputs/apk/debug/app-debug.apk
+
+  emulator-e2e-screenshots:
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Enable KVM for fast Android Emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          java-version: "17"
+          distribution: "temurin"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Download Solana Mobile Official Fake Wallet APK
+        run: |
+          curl -fsSL "https://github.com/solana-mobile/mobile-wallet-adapter/releases/download/%40solana-mobile/wallet-adapter-mobile%403.0.1/fakewallet-v1-release.apk" \
+            -o /tmp/fakewallet-v1-release.apk
+          ls -lh /tmp/fakewallet-v1-release.apk
+
+      - name: Run Compose E2E Flow & Capture Real Android Emulator Screenshots (with Fake Wallet installed)
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          disable-animations: true
+          script: |
+            chmod +x gradlew
+            adb install -r /tmp/fakewallet-v1-release.apk
+            ./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.seekerguard.SeekerGuardEmulatorFlowTest
+            mkdir -p emulator_screenshots
+            adb pull /sdcard/Download/01_scan_sol_safe.png emulator_screenshots/ || true
+            adb pull /sdcard/Download/02_scan_trap_danger.png emulator_screenshots/ || true
+            adb pull /sdcard/Download/03_scan_nvdax_rwa.png emulator_screenshots/ || true
+            adb pull /sdcard/Download/04_pulse_rwas.png emulator_screenshots/ || true
+            adb pull /sdcard/Download/05_seeker_wallet.png emulator_screenshots/ || true
+            adb pull /sdcard/Download/06_seeker_connect_flow.png emulator_screenshots/ || true
+            ls -lh emulator_screenshots/
+
+      - name: Upload Real Android Emulator Screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: seekerguard-emulator-screenshots
+          path: emulator_screenshots/*.png
